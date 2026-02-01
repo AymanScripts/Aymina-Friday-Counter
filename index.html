@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Is It Weekend Yet?</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+  <style>
+    body {
+      background: linear-gradient(135deg, #f9d423 0%, #ff4e50 100%);
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Fredoka One', cursive, sans-serif;
+      color: #222;
+      text-align: center;
+    }
+    .emoji {
+      font-size: 5rem;
+      margin-bottom: 0.5em;
+    }
+    .title {
+      font-size: 2.5rem;
+      margin-bottom: 0.5em;
+      letter-spacing: 1px;
+    }
+    .current-time {
+      font-size: 1.5rem;
+      margin-bottom: 1.5em;
+      background: rgba(255,255,255,0.2);
+      padding: 0.5em 1em;
+      border-radius: 1em;
+      display: inline-block;
+    }
+    .countdown, .weekend {
+      font-size: 2rem;
+      margin-top: 1em;
+      font-weight: bold;
+      background: rgba(255,255,255,0.3);
+      padding: 1em 2em;
+      border-radius: 1.5em;
+      display: inline-block;
+    }
+    @media (max-width: 600px) {
+      .emoji { font-size: 3rem; }
+      .title { font-size: 1.5rem; }
+      .current-time { font-size: 1rem; }
+      .countdown, .weekend { font-size: 1.2rem; padding: 0.7em 1em; }
+    }
+  </style>
+</head>
+<body>
+  <div class="emoji" id="main-emoji">⏳</div>
+  <div class="title">Is It Weekend Yet?</div>
+  <canvas id="clock-canvas" width="180" height="180" style="margin-bottom:1em;"></canvas>
+  <div class="current-time" id="current-time"></div>
+  <div class="countdown" id="countdown"></div>
+  <div class="beers" style="margin-top:2em;font-size:2.5rem;">
+    <span role="img" aria-label="beer">🍺</span>
+    <span role="img" aria-label="beer">🍻</span>
+    <span role="img" aria-label="beer">🍺</span>
+  </div>
+  <script>
+    function pad(n) { return n < 10 ? '0' + n : n; }
+    function updateTime() {
+      const now = new Date();
+      // Display current time
+      document.getElementById('current-time').textContent =
+        `Current time: ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+      // Find next Friday 17:00
+      let friday = new Date(now);
+      friday.setHours(17, 0, 0, 0);
+      // 5 = Friday (0=Sun, 6=Sat)
+      let daysToFriday = (5 - now.getDay() + 7) % 7;
+      if (daysToFriday === 0 && now.getHours() >= 17) {
+        // It's Friday after 17:00, so next Friday
+        daysToFriday = 7;
+      }
+      friday.setDate(now.getDate() + daysToFriday);
+
+      // Check if it's weekend
+      const isWeekend =
+        (now.getDay() > 5) || // Saturday or Sunday
+        (now.getDay() === 5 && now.getHours() >= 17);
+
+      const countdownDiv = document.getElementById('countdown');
+      const emojiDiv = document.getElementById('main-emoji');
+      if (isWeekend) {
+        countdownDiv.className = 'weekend';
+        countdownDiv.innerHTML = '🎉 <span style="font-size:2.2rem">Yes! It\'s weekend!</span> 🎉';
+        emojiDiv.textContent = '🎉';
+      } else {
+        countdownDiv.className = 'countdown';
+        const diff = friday - now;
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / (1000 * 60)) % 60);
+        const seconds = Math.floor((diff / 1000) % 60);
+        let msg = `Time left: <b>${days}</b> day${days!==1?'s':''}, <b>${hours}</b> hour${hours!==1?'s':''}, <b>${minutes}</b> minute${minutes!==1?'s':''}`;
+        msg += ` <span style="font-size:1.3rem">⏳</span>`;
+        countdownDiv.innerHTML = msg;
+        emojiDiv.textContent = '⏳';
+      }
+    }
+    // Analog clock drawing
+    function drawClock() {
+      const canvas = document.getElementById('clock-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const now = new Date();
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      // Clock face
+      ctx.save();
+      ctx.translate(w/2, h/2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 80, 0, 2 * Math.PI);
+      ctx.fillStyle = '#fffbe6';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#ffb300';
+      ctx.stroke();
+      // Hour marks
+      for(let i=0;i<12;i++){
+        ctx.save();
+        ctx.rotate(i*Math.PI/6);
+        ctx.beginPath();
+        ctx.moveTo(0,-70);
+        ctx.lineTo(0,-80);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ff4e50';
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Minute marks
+      for(let i=0;i<60;i++){
+        if(i%5!==0){
+          ctx.save();
+          ctx.rotate(i*Math.PI/30);
+          ctx.beginPath();
+          ctx.moveTo(0,-75);
+          ctx.lineTo(0,-80);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#f9d423';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      // Hands
+      let hour = now.getHours()%12;
+      let min = now.getMinutes();
+      let sec = now.getSeconds();
+      // Hour hand
+      ctx.save();
+      ctx.rotate((hour*Math.PI/6)+(min*Math.PI/360));
+      ctx.beginPath();
+      ctx.moveTo(0,10);
+      ctx.lineTo(0,-45);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#ff4e50';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+      // Minute hand
+      ctx.save();
+      ctx.rotate((min*Math.PI/30)+(sec*Math.PI/1800));
+      ctx.beginPath();
+      ctx.moveTo(0,15);
+      ctx.lineTo(0,-65);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#f9d423';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+      // Second hand
+      ctx.save();
+      ctx.rotate(sec*Math.PI/30);
+      ctx.beginPath();
+      ctx.moveTo(0,20);
+      ctx.lineTo(0,-70);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#222';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+      // Center dot
+      ctx.beginPath();
+      ctx.arc(0,0,6,0,2*Math.PI);
+      ctx.fillStyle = '#ffb300';
+      ctx.fill();
+      ctx.restore();
+    }
+    updateTime();
+    setInterval(updateTime, 1000);
+    drawClock();
+    setInterval(drawClock, 1000);
+  </script>
+</body>
+</html> 
